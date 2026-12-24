@@ -32,15 +32,16 @@ final class Model {
 
     var isBusy: Bool { if case .working = screen { true } else { false } }
 
-    func startCompress(_ items: [URL], password: String) {
+    func startCompress(_ items: [URL], name: String, password: String) {
+        guard !isBusy else { return } // Return can fire both the field and the default button
         box = ProcessBox()
         progress = 0
-        let name = items.count == 1 ? items[0].lastPathComponent : "\(items.count) items"
-        screen = .working(title: "Compressing", file: name)
+        let label = items.count == 1 ? items[0].lastPathComponent : "\(items.count) items"
+        screen = .working(title: "Compressing", file: label)
         let (box, format, level, names) = (box, format, level, encryptNames)
         Task {
             do {
-                let out = try await Archiver.compress(items, format: format, level: level,
+                let out = try await Archiver.compress(items, name: name, format: format, level: level,
                                                       password: password.isEmpty ? nil : password, encryptNames: names,
                                                       task: box) { p in Task { @MainActor in self.progress = p } }
                 screen = .done("Compressed", [out])

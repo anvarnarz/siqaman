@@ -48,11 +48,22 @@ enum Archiver {
 
     // MARK: - Compress
 
-    static func compress(_ items: [URL], format: Format, level: Level, password: String?, encryptNames: Bool,
+    static func defaultName(for items: [URL]) -> String {
+        items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : "Archive"
+    }
+
+    /// Turns what the user typed into a file name without extension. Blank falls back to the default name.
+    static func baseName(_ typed: String, for items: [URL], format: Format) -> String {
+        var name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.lowercased().hasSuffix(".\(format.rawValue)") { name = String(name.dropLast(format.rawValue.count + 1)) }
+        name = name.replacingOccurrences(of: "/", with: ":") // like Finder: ":" on disk shows as "/", and can't leave the folder
+        return name.isEmpty ? defaultName(for: items) : name
+    }
+
+    static func compress(_ items: [URL], name: String = "", format: Format, level: Level, password: String?, encryptNames: Bool,
                          task: ProcessBox, progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
         let parent = items[0].deletingLastPathComponent()
-        let base = items.count == 1 ? items[0].deletingPathExtension().lastPathComponent : "Archive"
-        let out = unique(parent.appendingPathComponent(base).appendingPathExtension(format.rawValue))
+        let out = unique(parent.appendingPathComponent("\(baseName(name, for: items, format: format)).\(format.rawValue)"))
         var args = ["a", "-t\(format.rawValue)", "-mx=\(level.rawValue)", "-bsp1", "-y", "-spd", "-xr!.DS_Store", "-xr!__MACOSX"] // -spd: names like "a*.txt" are literal
         if let password, !password.isEmpty {
             args.append("-p") // value read from stdin

@@ -9,7 +9,7 @@ struct ContentView: View {
         ZStack {
             switch model.screen {
             case .home: HomeView(showAbout: showAbout)
-            case .compose(let urls): ComposeView(items: urls)
+            case .compose(let urls): ComposeView(items: urls).id(urls) // new selection from Finder → fresh name and password
             case .working(let title, let file): WorkingView(title: title, file: file)
             case .password(let url, let retry): PasswordView(archive: url, retry: retry)
             case .done(let title, let urls): DoneView(title: title, outputs: urls)
@@ -109,10 +109,16 @@ private struct HomeView: View {
 private struct ComposeView: View {
     @Environment(Model.self) private var model
     let items: [URL]
+    @State private var name: String
     @State private var protect = false
     @State private var password = ""
     @State private var confirm = ""
     @State private var generated: String?
+
+    init(items: [URL]) {
+        self.items = items
+        _name = State(initialValue: Archiver.defaultName(for: items))
+    }
 
     private var mismatch: Bool { protect && !confirm.isEmpty && password != confirm }
     private var canGo: Bool { !protect || (!password.isEmpty && password == confirm) }
@@ -132,7 +138,10 @@ private struct ComposeView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Format").overline()
+                Text("Name").overline()
+                BrandField(placeholder: Archiver.defaultName(for: items), text: $name, secure: false, suffix: ".\(model.format.rawValue)", onSubmit: compress)
+                    .accessibilityLabel("Archive name")
+                Text("Format").overline().padding(.top, 4)
                 Segmented(options: [("ZIP", Archiver.Format.zip), ("7z", .sevenZip)], selection: $model.format)
                 Text("Compression").overline().padding(.top, 4)
                 Segmented(options: Archiver.Level.allCases.map { ($0.title, $0) }, selection: $model.level)
@@ -145,8 +154,8 @@ private struct ComposeView: View {
                     Toggle("Protect with password", isOn: $protect.animation(.easeOut(duration: 0.18))).labelsHidden().toggleStyle(.switch)
                 }
                 if protect {
-                    BrandSecureField(placeholder: "Password", text: $password, autofocus: true)
-                    BrandSecureField(placeholder: "Confirm password", text: $confirm, error: mismatch)
+                    BrandField(placeholder: "Password", text: $password, autofocus: true, onSubmit: compress)
+                    BrandField(placeholder: "Confirm password", text: $confirm, error: mismatch, onSubmit: compress)
                     HStack(spacing: 8) {
                         // shown only while the fields still hold the generated password
                         if let generated, generated == password, generated == confirm {
@@ -179,11 +188,14 @@ private struct ComposeView: View {
                 }
                 Spacer()
                 Button("Cancel") { model.screen = .home }.buttonStyle(SecondaryButton()).keyboardShortcut(.cancelAction)
-                Button("Compress") { model.startCompress(items, password: protect ? password : "") }
+                Button("Compress", action: compress)
                     .buttonStyle(PrimaryButton()).keyboardShortcut(.defaultAction).disabled(!canGo)
             }
         }
     }
+
+    // Return inside a text field doesn't reach the default button, so the fields submit too.
+    private func compress() { if canGo { model.startCompress(items, name: name, password: protect ? password : "") } }
 
     private func generate() {
         let pw = Archiver.randomPassword()
@@ -235,7 +247,7 @@ private struct PasswordView: View {
             Badge(symbol: "lock")
             Heading(title: "Password required", subtitle: "“\(archive.lastPathComponent)” is encrypted")
             VStack(alignment: .leading, spacing: 6) {
-                BrandSecureField(placeholder: "Password", text: $password, error: retry, autofocus: true, onSubmit: submit)
+                BrandField(placeholder: "Password", text: $password, error: retry, autofocus: true, onSubmit: submit)
                 if retry { Text("Wrong password, try again").font(Theme.font(12)).foregroundStyle(Theme.danger) }
             }
             HStack {

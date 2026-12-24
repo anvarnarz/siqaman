@@ -139,16 +139,22 @@ struct Segmented<T: Hashable>: View {
     }
 }
 
-/// Password input: #111 fill, hairline border, 1.5px green ring on focus.
-struct BrandSecureField: View {
+/// Text or password input: surface fill, hairline border, 1.5px green ring on focus.
+struct BrandField: View {
     let placeholder: String
     @Binding var text: String
+    var secure = true
+    var suffix = ""
     var error = false
     var autofocus = false
     var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
     var body: some View {
-        SecureField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.text3))
+        let prompt = Text(placeholder).foregroundStyle(Theme.text3)
+        HStack(spacing: 4) {
+            if secure { SecureField("", text: $text, prompt: prompt) } else { TextField("", text: $text, prompt: prompt) }
+            if !suffix.isEmpty { Text(suffix).foregroundStyle(Theme.text3) }
+        }
             .textFieldStyle(.plain)
             .font(Theme.font(14))
             .foregroundStyle(Theme.text)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 — Name the archive (0.5.0)
+Source: Anvar, 2026-12-24 (add option to name the archive, show by default name)
+
+### Added
+- A Name field on the compress screen, filled in with the default name (the file's own name, or "Archive" for several items). Leave it empty to use the default; an existing file is still never overwritten.
+
+### Changed
+- Sending new files from Finder while the compress screen is open now resets the name and password fields.
+- Pressing Return in the name or password fields starts compressing.
+
 ## 2026-11-04 — Password generator (0.4.0)
 
 ### Added
